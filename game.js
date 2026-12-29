@@ -252,6 +252,10 @@
   // Celebration golden thread sparks
   let sparks = [];
 
+  // Smoothly animated barometric tube & hypsometer values
+  let baroLevels = [];
+  let hypsoLevel = 0;
+
   // Interactive hit regions rebuilt on layout
   let hitRegions = [];
   let layout = {};
@@ -265,6 +269,8 @@
       applyFlip(target, step.type, step.idx);
     }
     animGrid = grid.map((r) => r.slice());
+    baroLevels = Array(currentLevel.size).fill(0.5);
+    hypsoLevel = 0;
     history = [];
     moves = 0;
     won = false;
@@ -784,6 +790,147 @@
     }
   }
 
+  // --- Vertical Shaft Barometric Tubes ---
+  function drawBarometricTubes() {
+    if (layout.isNarrow) return;
+    const n = currentLevel.size;
+    const tubeW = 14;
+    const gap = 8;
+    const panelW = n * tubeW + (n - 1) * gap + 22;
+    const panelH = Math.min(layout.loomH + 28, 360);
+    const px = Math.max(16, layout.loomX - layout.leverSize - panelW - 34);
+    const py = layout.loomY + (layout.loomH - panelH) / 2;
+    if (px < 12) return;
+
+    // Wooden mounting board
+    ctx.fillStyle = "rgba(0,0,0,0.35)";
+    roundRect(px + 4, py + 6, panelW, panelH, 8);
+    ctx.fill();
+
+    roundRect(px, py, panelW, panelH, 8);
+    ctx.fillStyle = "#3f291a";
+    ctx.fill();
+    ctx.strokeStyle = "#8a6843";
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+
+    // Label
+    ctx.textAlign = "center";
+    ctx.fillStyle = COLORS.gold;
+    ctx.font = "bold 9px Georgia, serif";
+    ctx.fillText("SHAFT BAROMETER", px + panelW / 2, py + 15);
+
+    const tubeTop = py + 28;
+    const tubeH = panelH - 52;
+
+    for (let c = 0; c < n; c++) {
+      const tx = px + 11 + c * (tubeW + gap);
+      // Target ratio = how many cells in column match target
+      let match = 0;
+      for (let r = 0; r < n; r++) {
+        if (grid[r][c] === target[r][c]) match++;
+      }
+      const targetVal = match / n;
+      baroLevels[c] += (targetVal - baroLevels[c]) * 0.12;
+      const fillH = Math.max(4, baroLevels[c] * tubeH);
+
+      // Brass caps
+      ctx.fillStyle = "#b88936";
+      ctx.fillRect(tx - 1, tubeTop - 4, tubeW + 2, 5);
+      ctx.fillRect(tx - 1, tubeTop + tubeH, tubeW + 2, 5);
+
+      // Glass interior
+      ctx.fillStyle = "#1c2426";
+      ctx.fillRect(tx, tubeTop, tubeW, tubeH);
+
+      // Liquid column
+      const col = match === n ? "#d4a03a" : currentLevel.warpColors[c];
+      const lg = ctx.createLinearGradient(tx, tubeTop + tubeH - fillH, tx + tubeW, tubeTop + tubeH);
+      lg.addColorStop(0, shadeColor(col, 24));
+      lg.addColorStop(1, shadeColor(col, -25));
+      ctx.fillStyle = lg;
+      ctx.fillRect(tx + 2, tubeTop + tubeH - fillH, tubeW - 4, fillH);
+
+      // Glass highlight
+      ctx.fillStyle = "rgba(255,255,255,0.22)";
+      ctx.fillRect(tx + 3, tubeTop + 2, 2, tubeH - 4);
+
+      // Column tick
+      ctx.fillStyle = match === n ? COLORS.gold : COLORS.cream;
+      ctx.font = "9px Georgia, serif";
+      ctx.fillText(String(c + 1), tx + tubeW / 2, tubeTop + tubeH + 16);
+    }
+  }
+
+  // --- Shuttle-Weft Hypsometer ---
+  function drawHypsometer() {
+    if (layout.isNarrow) return;
+    const { cardX, cardY, cardW, cardH } = layout;
+    const hx = cardX;
+    const hy = cardY + cardH + 16;
+    const hw = cardW;
+    const hh = 74;
+    if (hy + hh > height - 16) return;
+
+    const n = currentLevel.size;
+    let matched = 0;
+    for (let r = 0; r < n; r++) {
+      for (let c = 0; c < n; c++) {
+        if (grid[r][c] === target[r][c]) matched++;
+      }
+    }
+    const targetPct = matched / (n * n);
+    hypsoLevel += (targetPct - hypsoLevel) * 0.12;
+
+    // Frame
+    ctx.fillStyle = "rgba(0,0,0,0.35)";
+    roundRect(hx + 4, hy + 5, hw, hh, 8);
+    ctx.fill();
+    roundRect(hx, hy, hw, hh, 8);
+    ctx.fillStyle = "#3c2719";
+    ctx.fill();
+    ctx.strokeStyle = COLORS.gold;
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    ctx.textAlign = "left";
+    ctx.fillStyle = COLORS.gold;
+    ctx.font = "bold 10px Georgia, serif";
+    ctx.fillText("SHUTTLE-WEFT HYPSOMETER", hx + 12, hy + 18);
+
+    // Horizontal glass tube gauge
+    const gx = hx + 12;
+    const gy = hy + 30;
+    const gw = hw - 24;
+    const gh = 16;
+    roundRect(gx, gy, gw, gh, 8);
+    ctx.fillStyle = "#191f22";
+    ctx.fill();
+    ctx.strokeStyle = "#8a6843";
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    // Mercury / golden thread fill
+    const fw = Math.max(8, gw * hypsoLevel);
+    roundRect(gx + 2, gy + 2, fw - 4, gh - 4, 6);
+    const hg = ctx.createLinearGradient(gx, gy, gx + fw, gy);
+    hg.addColorStop(0, "#b84a39");
+    hg.addColorStop(1, hypsoLevel > 0.99 ? "#f5cf6b" : "#d4a03a");
+    ctx.fillStyle = hg;
+    ctx.fill();
+
+    // Goal flag line at right end
+    ctx.fillStyle = COLORS.cream;
+    ctx.font = "10px Georgia, serif";
+    ctx.fillText(`0%`, gx, hy + 60);
+    ctx.textAlign = "center";
+    ctx.fillStyle = COLORS.gold;
+    ctx.fillText(`${Math.round(hypsoLevel * 100)}% Aligned`, gx + gw / 2, hy + 60);
+    ctx.textAlign = "right";
+    ctx.fillStyle = hypsoLevel > 0.99 ? "#f5cf6b" : COLORS.cream;
+    ctx.fillText("GOAL 100%", gx + gw, hy + 60);
+  }
+
   // --- Parchment Target Pattern Card ---
   function drawPatternCard() {
     const { cardX, cardY, cardW, cardH, isNarrow } = layout;
@@ -826,18 +973,18 @@
       drawMiniPattern(mx, my, miniSize, miniSize);
 
       ctx.textAlign = "left";
-      ctx.fillStyle = COLORS.ink;
+      ctx.fillStyle = COLORS.terracotta;
       ctx.font = "bold 14px Georgia, serif";
-      ctx.fillText("TARGET PATTERN", mx + miniSize + 14, cardY + cardH * 0.36);
+      ctx.fillText("GOAL PATTERN", mx + miniSize + 14, cardY + cardH * 0.36);
       ctx.fillStyle = COLORS.inkMuted;
       ctx.font = "12px Georgia, serif";
       ctx.fillText(`${matchedCount} / ${totalCells} threads match`, mx + miniSize + 14, cardY + cardH * 0.56);
       ctx.fillText("Click pegs or shuttles", mx + miniSize + 14, cardY + cardH * 0.74);
     } else {
       ctx.textAlign = "center";
-      ctx.fillStyle = COLORS.ink;
+      ctx.fillStyle = COLORS.terracotta;
       ctx.font = "bold 13px Georgia, serif";
-      ctx.fillText("TARGET PATTERN", cardX + cardW / 2, cardY + 34);
+      ctx.fillText("★ GOAL PATTERN ★", cardX + cardW / 2, cardY + 34);
 
       const miniSize = Math.min(cardW - 44, cardH - 115, 160);
       const mx = cardX + (cardW - miniSize) / 2;
@@ -1022,8 +1169,10 @@
 
     hitRegions = [];
     drawBackground(now / 1000);
+    drawBarometricTubes();
     drawLoom();
     drawPatternCard();
+    drawHypsometer();
     drawHUD();
     drawWinOverlay(dt);
 
