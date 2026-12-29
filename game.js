@@ -228,6 +228,7 @@
   let levelIndex = 0; // current level index
   let currentLevel = null; // current level config object
   let selectedTube = null; // currently selected barometric shaft tube index (0..n-1)
+  let selectedNode = 0; // active hypsometer node: 0 = Node A (Weft), 1 = Node B (Warp)
   let measuredElevation = 0; // current measured elevation (0..100%)
   let targetElevation = 100; // target elevation required to win (100%)
   let remainingMoves = 0; // moves left before losing
@@ -1001,25 +1002,40 @@
     }
   }
 
-  // --- Shuttle-Weft Hypsometer ---
+  // --- Shuttle-Weft Hypsometer (Two Connected Nodes) ---
   function drawHypsometer() {
     if (layout.isNarrow) return;
     const { cardX, cardY, cardW, cardH } = layout;
     const hx = cardX;
-    const hy = cardY + cardH + 16;
+    const hy = cardY + cardH + 14;
     const hw = cardW;
-    const hh = 74;
-    if (hy + hh > height - 16) return;
+    const hh = 86;
+    if (hy + hh > height - 10) return;
 
     const n = currentLevel.size;
     let matched = 0;
+    let weftMatch = 0;
+    let warpMatch = 0;
+    let weftTotal = 0;
+    let warpTotal = 0;
     for (let r = 0; r < n; r++) {
       for (let c = 0; c < n; c++) {
-        if (grid[r][c] === target[r][c]) matched++;
+        const isMatch = grid[r][c] === target[r][c];
+        if (isMatch) matched++;
+        if (target[r][c] === 1) {
+          weftTotal++;
+          if (isMatch) weftMatch++;
+        } else {
+          warpTotal++;
+          if (isMatch) warpMatch++;
+        }
       }
     }
     const targetPct = matched / (n * n);
     hypsoLevel += (targetPct - hypsoLevel) * 0.12;
+
+    const nodeAElev = weftTotal > 0 ? Math.round((weftMatch / weftTotal) * 100) : 100;
+    const nodeBElev = warpTotal > 0 ? Math.round((warpMatch / warpTotal) * 100) : 100;
 
     // Frame
     ctx.fillStyle = "rgba(0,0,0,0.35)";
@@ -1034,46 +1050,14 @@
 
     ctx.textAlign = "left";
     ctx.fillStyle = COLORS.gold;
-    ctx.font = "bold 10px Georgia, serif";
-    ctx.fillText("SHUTTLE-WEFT HYPSOMETER", hx + 12, hy + 18);
+    ctx.font = "bold 9px Georgia, serif";
+    ctx.fillText("SHUTTLE-WEFT HYPSOMETER", hx + 10, hy + 15);
 
-    // Horizontal glass tube gauge
-    const gx = hx + 12;
-    const gy = hy + 30;
-    const gw = hw - 24;
-    const gh = 16;
-    roundRect(gx, gy, gw, gh, 8);
-    ctx.fillStyle = "#191f22";
-    ctx.fill();
-    ctx.strokeStyle = "#8a6843";
-    ctx.lineWidth = 1.2;
-    ctx.stroke();
-
-    // Mercury / golden thread fill
-    const fw = Math.max(8, gw * hypsoLevel);
-    roundRect(gx + 2, gy + 2, fw - 4, gh - 4, 6);
-    const hg = ctx.createLinearGradient(gx, gy, gx + fw, gy);
-    hg.addColorStop(0, "#b84a39");
-    hg.addColorStop(1, hypsoLevel > 0.99 ? "#f5cf6b" : "#d4a03a");
-    ctx.fillStyle = hg;
-    ctx.fill();
-
-    // Goal flag line at right end
-    ctx.fillStyle = COLORS.cream;
-    ctx.font = "10px Georgia, serif";
-    ctx.fillText(`0%`, gx, hy + 60);
-    ctx.textAlign = "center";
-    ctx.fillStyle = COLORS.gold;
-    ctx.fillText(`${Math.round(hypsoLevel * 100)}% Aligned`, gx + gw / 2, hy + 60);
-    ctx.textAlign = "right";
-    ctx.fillStyle = hypsoLevel > 0.99 ? "#f5cf6b" : COLORS.cream;
-    ctx.fillText("GOAL 100%", gx + gw, hy + 60);
-
-    // Clickable Confirm button overlay on the right side of the hypsometer
-    const cbx = hx + hw - 70;
-    const cby = hy + 6;
-    const cbw = 60;
-    const cbh = 18;
+    // Clickable Confirm button overlay on top right
+    const cbx = hx + hw - 66;
+    const cby = hy + 5;
+    const cbw = 58;
+    const cbh = 16;
     const isHover = hoverTarget && hoverTarget.type === "btn" && hoverTarget.id === "confirm";
     roundRect(cbx, cby, cbw, cbh, 4);
     ctx.fillStyle = isHover ? "#91653e" : "#5b3b24";
@@ -1083,10 +1067,78 @@
     ctx.stroke();
     ctx.textAlign = "center";
     ctx.fillStyle = COLORS.cream;
-    ctx.font = "bold 9px Georgia, serif";
+    ctx.font = "bold 8px Georgia, serif";
     ctx.fillText("CONFIRM", cbx + cbw / 2, cby + cbh / 2 + 1);
     hitRegions.push({ type: "btn", id: "confirm", x: cbx, y: cby, w: cbw, h: cbh });
-    hitRegions.push({ type: "hypso", x: gx, y: gy, w: gw, h: gh });
+
+    // Connected tube between Node A and Node B
+    const nAx = hx + 38;
+    const nBx = hx + hw - 38;
+    const ny = hy + 46;
+    const tubeR = 14;
+
+    ctx.strokeStyle = "#8a6843";
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.moveTo(nAx, ny);
+    ctx.lineTo(nBx, ny);
+    ctx.stroke();
+
+    ctx.strokeStyle = "#191f22";
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(nAx, ny);
+    ctx.lineTo(nBx, ny);
+    ctx.stroke();
+
+    // Glowing liquid thread inside connecting tube
+    const fillX = nAx + (nBx - nAx) * hypsoLevel;
+    ctx.strokeStyle = hypsoLevel > 0.99 ? "#f5cf6b" : "#d4a03a";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(nAx, ny);
+    ctx.lineTo(fillX, ny);
+    ctx.stroke();
+
+    // Helper to draw each hypsometer node
+    const drawNode = (idx, cx, label, elev) => {
+      const sel = selectedNode === idx;
+      if (sel) {
+        ctx.strokeStyle = "#f5cf6b";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(cx, ny, tubeR + 4, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.fillStyle = elev >= 100 ? "#b88936" : "#222a2e";
+      ctx.beginPath();
+      ctx.arc(cx, ny, tubeR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = sel ? "#f5cf6b" : "#8a6843";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.textAlign = "center";
+      ctx.fillStyle = COLORS.cream;
+      ctx.font = "bold 9px Georgia, serif";
+      ctx.fillText(`${elev}%`, cx, ny + 3);
+
+      ctx.fillStyle = sel ? "#f5cf6b" : COLORS.parchmentDark;
+      ctx.font = "bold 9px Georgia, serif";
+      ctx.fillText(label, cx, ny + 29);
+
+      hitRegions.push({ type: "hnode", idx, x: cx - tubeR - 4, y: ny - tubeR - 4, w: (tubeR + 4) * 2, h: (tubeR + 4) * 2 });
+    };
+
+    drawNode(0, nAx, "NODE A · WEFT", nodeAElev);
+    drawNode(1, nBx, "NODE B · WARP", nodeBElev);
+
+    // Center differential readout
+    ctx.textAlign = "center";
+    ctx.fillStyle = COLORS.gold;
+    ctx.font = "bold 9px Georgia, serif";
+    ctx.fillText(`Δ ${Math.abs(nodeAElev - nodeBElev)}%`, (nAx + nBx) / 2, ny - 12);
+    hitRegions.push({ type: "hypso", x: nAx + tubeR, y: ny - 10, w: nBx - nAx - tubeR * 2, h: 20 });
   }
 
   // --- Parchment Target Pattern Card ---
@@ -1330,6 +1382,9 @@
     } else if (hit.type === "tube") {
       selectedTube = hit.idx;
       performMove("col", hit.idx);
+    } else if (hit.type === "hnode") {
+      selectedNode = hit.idx;
+      audio.playClack(hit.idx === 0 ? 1.15 : 0.95);
     } else if (hit.type === "hypso") {
       operateHypsometer();
     } else if (hit.type === "btn") {
@@ -1364,6 +1419,10 @@
       performMove("col", idx);
     } else if (e.key === "h" || e.key === "H") {
       operateHypsometer();
+    } else if (e.key === "Tab") {
+      e.preventDefault();
+      selectedNode = 1 - selectedNode;
+      audio.playClack(selectedNode === 0 ? 1.15 : 0.95);
     } else if (e.key === "Enter" || e.key === " ") {
       if (gameStatus === "won") nextLevel();
       else if (gameStatus === "lost") resetLevel();
