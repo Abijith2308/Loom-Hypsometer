@@ -263,6 +263,7 @@
   let baroLevels = [];
   let hypsoLevel = 0;
   let boilingTube = null; // { idx, timer, duration, bubbles: [] }
+  let selectedSteps = []; // up to 2 selected elevation steps: { col, step }
 
   // Interactive hit regions rebuilt on layout
   let hitRegions = [];
@@ -291,6 +292,7 @@
     baroLevels = Array(currentLevel.size).fill(0.5);
     hypsoLevel = 0;
     boilingTube = null;
+    selectedSteps = [];
     selectedTube = null;
     targetElevation = 100;
     measuredElevation = computeMeasuredElevation();
@@ -1039,13 +1041,37 @@
       ctx.fillStyle = "rgba(255,255,255,0.22)";
       ctx.fillRect(tx + 3, tubeTop + 2, 2, tubeH - 4);
 
+      // Discrete elevation step graduations & clickable step segments
+      const stepH = tubeH / n;
+      for (let s = 0; s < n; s++) {
+        const sy = tubeTop + tubeH - (s + 1) * stepH;
+        const isStepSel = selectedSteps.some((st) => st.col === c && st.step === s + 1);
+        ctx.strokeStyle = isStepSel ? "#f5cf6b" : "rgba(244, 234, 213, 0.28)";
+        ctx.lineWidth = isStepSel ? 2 : 1;
+        ctx.strokeRect(tx + 1, sy + 1, tubeW - 2, stepH - 2);
+        if (isStepSel) {
+          ctx.fillStyle = "rgba(245, 207, 107, 0.35)";
+          ctx.fillRect(tx + 1, sy + 1, tubeW - 2, stepH - 2);
+        }
+        hitRegions.push({ type: "step", col: c, step: s + 1, x: tx, y: sy, w: tubeW, h: stepH });
+      }
+
       // Column tick
       ctx.fillStyle = isSelected || match === n ? COLORS.gold : COLORS.cream;
       ctx.font = "9px Georgia, serif";
       ctx.fillText(String(c + 1), tx + tubeW / 2, tubeTop + tubeH + 16);
+    }
 
-      // Make each tube clickable to select & flip that column
-      hitRegions.push({ type: "tube", idx: c, x: tx - 3, y: tubeTop - 6, w: tubeW + 6, h: tubeH + 22 });
+    // Live elevation difference readout when 1 or 2 steps are selected
+    if (selectedSteps.length > 0) {
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#f5cf6b";
+      ctx.font = "bold 9px Georgia, serif";
+      const label =
+        selectedSteps.length === 2
+          ? `Δ Step: ${Math.abs(selectedSteps[1].step - selectedSteps[0].step)}`
+          : `Step ${selectedSteps[0].step} · Pick 2nd`;
+      ctx.fillText(label, px + panelW / 2, py + panelH - 26);
     }
 
     // Small BOIL button below the barometer tubes
@@ -1447,6 +1473,11 @@
     } else if (hit.type === "tube") {
       selectedTube = hit.idx;
       performMove("col", hit.idx);
+    } else if (hit.type === "step") {
+      selectedTube = hit.col;
+      if (selectedSteps.length >= 2) selectedSteps = [];
+      selectedSteps.push({ col: hit.col, step: hit.step });
+      audio.playClack(0.95 + hit.step * 0.08);
     } else if (hit.type === "hnode") {
       selectedNode = hit.idx;
       audio.playClack(hit.idx === 0 ? 1.15 : 0.95);
