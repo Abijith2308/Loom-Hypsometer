@@ -213,6 +213,24 @@
         { type: "col", idx: 4 },
       ],
     },
+    {
+      name: "Loft Grand Finale",
+      size: 6,
+      moveBudget: 7, // strict finale move budget
+      isFinale: true,
+      targets: [50, 75, 100], // multiple measurement targets
+      warpColors: [COLORS.plum, COLORS.indigo, COLORS.gold, COLORS.cream, COLORS.indigo, COLORS.plum],
+      weftColors: [COLORS.terracotta, COLORS.sage, COLORS.gold, COLORS.sage, COLORS.terracotta, COLORS.gold],
+      initial: () => makeGrid(6, 0),
+      solution: [
+        { type: "row", idx: 0 },
+        { type: "row", idx: 5 },
+        { type: "col", idx: 1 },
+        { type: "col", idx: 4 },
+        { type: "row", idx: 2 },
+        { type: "col", idx: 2 },
+      ],
+    },
   ];
 
   function makeGrid(n, val) {
@@ -1249,6 +1267,17 @@
     ctx.fillStyle = COLORS.gold;
     ctx.font = "bold 9px Georgia, serif";
     ctx.fillText(`Δ ${Math.abs(nodeAElev - nodeBElev)}%`, (nAx + nBx) / 2, ny - 12);
+
+    // Multiple measurement targets indicator for the Grand Finale
+    if (currentLevel.targets) {
+      const tStr = currentLevel.targets
+        .map((tv) => (measuredElevation >= tv ? `✓${tv}%` : `${tv}%`))
+        .join(" · ");
+      ctx.fillStyle = "#f5cf6b";
+      ctx.font = "bold 8px Georgia, serif";
+      ctx.fillText(`Targets: ${tStr}`, (nAx + nBx) / 2, hy + hh - 8);
+    }
+
     hitRegions.push({ type: "hypso", x: nAx + tubeR, y: ny - 10, w: nBx - nAx - tubeR * 2, h: 20 });
   }
 
