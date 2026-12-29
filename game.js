@@ -252,6 +252,7 @@
   let hoverTarget = null; // { type: 'row'|'col'|'btn', idx/id }
   let shuttleFlash = null; // { type, idx, t }
   let feedbackMsg = null; // { text, color, timer }
+  let refundPopup = null; // { text, timer } brief visual indicator for +1 move refund
 
   // Floating dust motes in the sunlit loft
   const dustMotes = Array.from({ length: 32 }, () => ({
@@ -1454,12 +1455,14 @@
     if (gameStatus !== "playing") return;
     measuredElevation = computeMeasuredElevation();
     const diff = Math.abs(targetElevation - measuredElevation);
-    if (gridsEqual(grid, target) || measuredElevation >= targetElevation) {
+    if (measuredElevation === targetElevation) {
+      remainingMoves++;
+      refundPopup = { text: "+1 MOVE REFUNDED", timer: 1.8 };
       won = true;
       gameStatus = "won";
       winTimer = 0;
       feedbackMsg = {
-        text: `✓ Match Confirmed! ${measuredElevation}% = Goal ${targetElevation}%`,
+        text: `✓ Match Confirmed! ${measuredElevation}% = Goal ${targetElevation}% (+1 Move)`,
         color: "#6fae6a",
         timer: 2.2,
       };
@@ -1609,6 +1612,12 @@
     drawHUD();
     drawWinOverlay(dt);
 
+    // Update refund indicator popup
+    if (refundPopup) {
+      refundPopup.timer -= dt;
+      if (refundPopup.timer <= 0) refundPopup = null;
+    }
+
     // Draw transient confirmation feedback pill
     if (feedbackMsg && gameStatus === "playing") {
       const alpha = Math.min(1, feedbackMsg.timer * 1.6);
@@ -1629,6 +1638,29 @@
       ctx.fillStyle = "#f4ead5";
       ctx.font = "bold 12px Georgia, serif";
       ctx.fillText(feedbackMsg.text, width / 2, fy + fh / 2 + 1);
+      ctx.restore();
+    }
+
+    // Draw floating +1 MOVE REFUNDED badge near the top HUD bar
+    if (refundPopup) {
+      const alpha = Math.min(1, refundPopup.timer * 1.4);
+      const floatY = layout.topBarH + 18 - (1.8 - refundPopup.timer) * 14;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      const rw = 166;
+      const rh = 26;
+      const rx = width - rw - 22;
+      roundRect(rx, floatY, rw, rh, 13);
+      ctx.fillStyle = "rgba(44, 72, 42, 0.94)";
+      ctx.fill();
+      ctx.strokeStyle = "#f5cf6b";
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "#f7e3a8";
+      ctx.font = "bold 11px Georgia, serif";
+      ctx.fillText(refundPopup.text, rx + rw / 2, floatY + rh / 2 + 1);
       ctx.restore();
     }
 
