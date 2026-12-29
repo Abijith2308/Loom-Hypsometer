@@ -1100,6 +1100,42 @@
       ctx.fillText(String(c + 1), tx + tubeW / 2, tubeTop + tubeH + 16);
     }
 
+    // Animated tangled warp threads sweeping across the shafts on non-starter levels
+    if (!currentLevel.guided && currentLevel.tangled !== false) {
+      const t = performance.now() / 1000;
+      const numThreads = currentLevel.isFinale ? 3 : 2;
+      ctx.save();
+      for (let i = 0; i < numThreads; i++) {
+        const yBase = tubeTop + tubeH * (0.28 + i * 0.28);
+        const yAmp = tubeH * 0.14;
+        const speed = 1.05 + i * 0.4;
+        const phase = i * 1.9;
+        const ty = yBase + Math.sin(t * speed + phase) * yAmp;
+
+        ctx.strokeStyle = i % 2 === 0 ? "rgba(212, 118, 62, 0.78)" : "rgba(184, 74, 57, 0.78)";
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(px + 6, ty - Math.cos(t * speed) * 8);
+        ctx.bezierCurveTo(
+          px + panelW * 0.35,
+          ty + Math.sin(t * speed * 1.3 + i) * 16,
+          px + panelW * 0.65,
+          ty - Math.sin(t * speed * 1.1 + i) * 16,
+          px + panelW - 6,
+          ty + Math.cos(t * speed) * 8
+        );
+        ctx.stroke();
+
+        // Small glowing knot bead moving along the tangled thread
+        const bx = px + 8 + ((Math.sin(t * speed * 0.8 + phase) + 1) / 2) * (panelW - 16);
+        ctx.fillStyle = "#f5cf6b";
+        ctx.beginPath();
+        ctx.arc(bx, ty, 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
     // Live elevation difference readout when 1 or 2 steps are selected
     if (selectedSteps.length > 0) {
       ctx.textAlign = "center";
