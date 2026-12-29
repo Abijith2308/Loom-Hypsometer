@@ -225,8 +225,14 @@
   }
 
   // --- Game State ---
-  let levelIndex = 0;
-  let currentLevel = null;
+  let levelIndex = 0; // current level index
+  let currentLevel = null; // current level config object
+  let selectedTube = null; // currently selected barometric shaft tube index (0..n-1)
+  let measuredElevation = 0; // current measured elevation (0..100%)
+  let targetElevation = 100; // target elevation required to win (100%)
+  let remainingMoves = 0; // moves left before losing
+  let gameStatus = "playing"; // "playing" | "won" | "lost"
+
   let grid = [];
   let target = [];
   let animGrid = []; // smooth 0..1 interpolation for each cell
@@ -260,6 +266,17 @@
   let hitRegions = [];
   let layout = {};
 
+  function computeMeasuredElevation() {
+    const n = currentLevel.size;
+    let matched = 0;
+    for (let r = 0; r < n; r++) {
+      for (let c = 0; c < n; c++) {
+        if (grid[r][c] === target[r][c]) matched++;
+      }
+    }
+    return Math.round((matched / (n * n)) * 100);
+  }
+
   function loadLevel(idx) {
     levelIndex = idx;
     currentLevel = LEVELS[idx];
@@ -271,6 +288,11 @@
     animGrid = grid.map((r) => r.slice());
     baroLevels = Array(currentLevel.size).fill(0.5);
     hypsoLevel = 0;
+    selectedTube = null;
+    targetElevation = 100;
+    measuredElevation = computeMeasuredElevation();
+    remainingMoves = currentLevel.solution.length + 4; // generous move allowance
+    gameStatus = "playing";
     history = [];
     moves = 0;
     won = false;
@@ -280,27 +302,37 @@
   }
 
   function performMove(type, idx) {
-    if (won || allComplete) return;
+    if (gameStatus !== "playing" || allComplete) return;
     history.push(cloneGrid(grid));
     applyFlip(grid, type, idx);
     moves++;
+    remainingMoves = Math.max(0, remainingMoves - 1);
+    if (type === "col") selectedTube = idx;
+    measuredElevation = computeMeasuredElevation();
     shuttleFlash = { type, idx, t: 1 };
     audio.playClack(type === "row" ? 1.05 : 0.88);
-    if (gridsEqual(grid, target)) {
+    if (gridsEqual(grid, target) || measuredElevation >= targetElevation) {
       won = true;
+      gameStatus = "won";
       winTimer = 0;
       audio.playWin();
       spawnSparks();
       if (levelIndex === LEVELS.length - 1) {
         allComplete = true;
       }
+    } else if (remainingMoves === 0) {
+      gameStatus = "lost";
+      winTimer = 0;
+      audio.playClack(0.55);
     }
   }
 
   function undoMove() {
-    if (won || history.length === 0) return;
+    if (gameStatus !== "playing" || history.length === 0) return;
     grid = history.pop();
     moves = Math.max(0, moves - 1);
+    remainingMoves++;
+    measuredElevation = computeMeasuredElevation();
     audio.playClack(0.75);
   }
 
@@ -657,13 +689,12 @@
       curX -= btnGap;
     }
 
-    // Moves / Par badge
-    const par = currentLevel.solution.length;
+    // Moves left / Target badge
     ctx.textAlign = "right";
-    ctx.fillStyle = moves <= par ? COLORS.cream : "#f0a08a";
+    ctx.fillStyle = remainingMoves > 2 ? COLORS.cream : "#f0a08a";
     ctx.font = `bold ${Math.round(Math.max(12, h * 0.24))}px Georgia, serif`;
     if (width > 500) {
-      ctx.fillText(`Moves: ${moves}  /  Par: ${par}`, curX - 10, h / 2 + 1);
+      ctx.fillText(`Left: ${remainingMoves}  ·  Elev: ${measuredElevation}%/${targetElevation}%`, curX - 10, h / 2 + 1);
     }
   }
 
@@ -1139,7 +1170,7 @@
       ctx.globalAlpha = 1;
     }
 
-    if (!won) return;
+    if (gameStatus === "playing") return;
     winTimer += dt;
     if (winTimer < 0.25) return;
 
@@ -1154,20 +1185,30 @@
     roundRect(mx, my, modalW, modalH, 12);
     ctx.fillStyle = COLORS.parchment;
     ctx.fill();
-    ctx.strokeStyle = COLORS.gold;
+    ctx.strokeStyle = gameStatus === "won" ? COLORS.gold : COLORS.terracotta;
     ctx.lineWidth = 3;
     ctx.stroke();
 
     ctx.textAlign = "center";
     ctx.fillStyle = COLORS.ink;
     ctx.font = "bold 22px Georgia, serif";
-    ctx.fillText(allComplete ? "Master Weaver!" : "Tapestry Complete!", width / 2, my + 44);
+    ctx.fillText(
+      gameStatus === "lost"
+        ? "Out of Moves"
+        : allComplete
+        ? "Master Weaver!"
+        : "Tapestry Complete!",
+      width / 2,
+      my + 44
+    );
 
     const par = currentLevel.solution.length;
     ctx.fillStyle = COLORS.inkMuted;
     ctx.font = "14px Georgia, serif";
     ctx.fillText(
-      allComplete
+      gameStatus === "lost"
+        ? `Elevation reached ${measuredElevation}% / ${targetElevation}%`
+        : allComplete
         ? "All 6 loft tapestries are woven."
         : `Solved in ${moves} moves (Par: ${par})`,
       width / 2,
@@ -1178,19 +1219,24 @@
     const bh = 42;
     const bx = (width - bw) / 2;
     const by = my + 104;
-    const isHover = hoverTarget && hoverTarget.type === "btn" && hoverTarget.id === "next";
+    const btnId = gameStatus === "lost" ? "reset" : "next";
+    const isHover = hoverTarget && hoverTarget.type === "btn" && hoverTarget.id === btnId;
     roundRect(bx, by, bw, bh, 8);
     ctx.fillStyle = isHover ? "#91653e" : "#5b3b24";
     ctx.fill();
-    ctx.strokeStyle = COLORS.gold;
+    ctx.strokeStyle = gameStatus === "won" ? COLORS.gold : COLORS.terracotta;
     ctx.lineWidth = 2;
     ctx.stroke();
 
     ctx.fillStyle = COLORS.cream;
     ctx.font = "bold 15px Georgia, serif";
-    ctx.fillText(allComplete ? "Play Again" : "Next Tapestry", width / 2, by + bh / 2 + 1);
+    ctx.fillText(
+      gameStatus === "lost" ? "Try Again" : allComplete ? "Play Again" : "Next Tapestry",
+      width / 2,
+      by + bh / 2 + 1
+    );
 
-    hitRegions.push({ type: "btn", id: "next", x: bx, y: by, w: bw, h: bh });
+    hitRegions.push({ type: "btn", id: btnId, x: bx, y: by, w: bw, h: bh });
   }
 
   // --- Pointer / Input Handling ---
