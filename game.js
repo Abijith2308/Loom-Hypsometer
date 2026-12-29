@@ -105,6 +105,17 @@
   // guaranteeing every single level is solvable in `par` moves or fewer.
   const LEVELS = [
     {
+      name: "Starter Loft (Guided)",
+      size: 2,
+      moveBudget: 5,
+      guided: true,
+      tangled: false,
+      warpColors: [COLORS.indigo, COLORS.cream],
+      weftColors: [COLORS.gold, COLORS.terracotta],
+      initial: () => makeGrid(2, 0),
+      solution: [{ type: "col", idx: 0 }],
+    },
+    {
       name: "Morning Stripes",
       size: 3,
       moveBudget: 6,
@@ -1616,6 +1627,29 @@
     if (refundPopup) {
       refundPopup.timer -= dt;
       if (refundPopup.timer <= 0) refundPopup = null;
+    }
+
+    // Guided starter hint banner on Level 1
+    if (currentLevel.guided && gameStatus === "playing" && !feedbackMsg) {
+      const hw = Math.min(480, width - 36);
+      const hh = 30;
+      const hx = (width - hw) / 2;
+      const hy = height - hh - 34;
+      roundRect(hx, hy, hw, hh, 15);
+      ctx.fillStyle = "rgba(32, 20, 12, 0.86)";
+      ctx.fill();
+      ctx.strokeStyle = COLORS.gold;
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = COLORS.cream;
+      ctx.font = "bold 11px Georgia, serif";
+      ctx.fillText(
+        "Guide: Click shaft 1 (or press B to boil), then press Enter / CONFIRM",
+        width / 2,
+        hy + hh / 2 + 1
+      );
     }
 
     // Draw transient confirmation feedback pill
