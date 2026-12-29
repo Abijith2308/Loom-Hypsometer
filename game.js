@@ -953,6 +953,7 @@
 
     for (let c = 0; c < n; c++) {
       const tx = px + 11 + c * (tubeW + gap);
+      const isSelected = selectedTube === c;
       // Target ratio = how many cells in column match target
       let match = 0;
       for (let r = 0; r < n; r++) {
@@ -962,8 +963,15 @@
       baroLevels[c] += (targetVal - baroLevels[c]) * 0.12;
       const fillH = Math.max(4, baroLevels[c] * tubeH);
 
+      // Selected tube halo
+      if (isSelected) {
+        ctx.strokeStyle = "#f5cf6b";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(tx - 3, tubeTop - 6, tubeW + 6, tubeH + 12);
+      }
+
       // Brass caps
-      ctx.fillStyle = "#b88936";
+      ctx.fillStyle = isSelected ? "#f5cf6b" : "#b88936";
       ctx.fillRect(tx - 1, tubeTop - 4, tubeW + 2, 5);
       ctx.fillRect(tx - 1, tubeTop + tubeH, tubeW + 2, 5);
 
@@ -984,9 +992,12 @@
       ctx.fillRect(tx + 3, tubeTop + 2, 2, tubeH - 4);
 
       // Column tick
-      ctx.fillStyle = match === n ? COLORS.gold : COLORS.cream;
+      ctx.fillStyle = isSelected || match === n ? COLORS.gold : COLORS.cream;
       ctx.font = "9px Georgia, serif";
       ctx.fillText(String(c + 1), tx + tubeW / 2, tubeTop + tubeH + 16);
+
+      // Make each tube clickable to select & flip that column
+      hitRegions.push({ type: "tube", idx: c, x: tx - 3, y: tubeTop - 6, w: tubeW + 6, h: tubeH + 22 });
     }
   }
 
@@ -1057,6 +1068,25 @@
     ctx.textAlign = "right";
     ctx.fillStyle = hypsoLevel > 0.99 ? "#f5cf6b" : COLORS.cream;
     ctx.fillText("GOAL 100%", gx + gw, hy + 60);
+
+    // Clickable Confirm button overlay on the right side of the hypsometer
+    const cbx = hx + hw - 70;
+    const cby = hy + 6;
+    const cbw = 60;
+    const cbh = 18;
+    const isHover = hoverTarget && hoverTarget.type === "btn" && hoverTarget.id === "confirm";
+    roundRect(cbx, cby, cbw, cbh, 4);
+    ctx.fillStyle = isHover ? "#91653e" : "#5b3b24";
+    ctx.fill();
+    ctx.strokeStyle = COLORS.gold;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.textAlign = "center";
+    ctx.fillStyle = COLORS.cream;
+    ctx.font = "bold 9px Georgia, serif";
+    ctx.fillText("CONFIRM", cbx + cbw / 2, cby + cbh / 2 + 1);
+    hitRegions.push({ type: "btn", id: "confirm", x: cbx, y: cby, w: cbw, h: cbh });
+    hitRegions.push({ type: "hypso", x: gx, y: gy, w: gw, h: gh });
   }
 
   // --- Parchment Target Pattern Card ---
@@ -1264,6 +1294,32 @@
     canvas.style.cursor = hoverTarget ? "pointer" : "default";
   });
 
+  function operateHypsometer() {
+    measuredElevation = computeMeasuredElevation();
+    hypsoLevel = Math.max(0, hypsoLevel - 0.08); // brief pulse
+    audio.playClack(1.25);
+  }
+
+  function confirmMeasurement() {
+    if (gameStatus !== "playing") return;
+    measuredElevation = computeMeasuredElevation();
+    if (gridsEqual(grid, target) || measuredElevation >= targetElevation) {
+      won = true;
+      gameStatus = "won";
+      winTimer = 0;
+      audio.playWin();
+      spawnSparks();
+      if (levelIndex === LEVELS.length - 1) allComplete = true;
+    } else {
+      remainingMoves = Math.max(0, remainingMoves - 1);
+      audio.playClack(0.6);
+      if (remainingMoves === 0) {
+        gameStatus = "lost";
+        winTimer = 0;
+      }
+    }
+  }
+
   canvas.addEventListener("pointerdown", (e) => {
     const pos = getPointerPos(e);
     const hit = hitTest(pos.x, pos.y);
@@ -1271,10 +1327,16 @@
 
     if (hit.type === "row" || hit.type === "col") {
       performMove(hit.type, hit.idx);
+    } else if (hit.type === "tube") {
+      selectedTube = hit.idx;
+      performMove("col", hit.idx);
+    } else if (hit.type === "hypso") {
+      operateHypsometer();
     } else if (hit.type === "btn") {
       if (hit.id === "undo") undoMove();
       else if (hit.id === "reset") resetLevel();
       else if (hit.id === "next") nextLevel();
+      else if (hit.id === "confirm") confirmMeasurement();
       else if (hit.id === "mute") {
         audio.muted = !audio.muted;
         if (!audio.muted) audio.playClack(1.1);
@@ -1283,9 +1345,30 @@
   });
 
   window.addEventListener("keydown", (e) => {
+    const n = currentLevel.size;
     if (e.key === "z" || e.key === "Z") undoMove();
     else if (e.key === "r" || e.key === "R") resetLevel();
-    else if ((e.key === "Enter" || e.key === " ") && won) nextLevel();
+    else if (e.key === "ArrowLeft") {
+      selectedTube = selectedTube === null ? 0 : (selectedTube + n - 1) % n;
+      audio.playClack(1.0);
+    } else if (e.key === "ArrowRight") {
+      selectedTube = selectedTube === null ? 0 : (selectedTube + 1) % n;
+      audio.playClack(1.0);
+    } else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+      if (selectedTube !== null && gameStatus === "playing") {
+        performMove("col", selectedTube);
+      }
+    } else if (e.key >= "1" && e.key <= String(n)) {
+      const idx = parseInt(e.key, 10) - 1;
+      selectedTube = idx;
+      performMove("col", idx);
+    } else if (e.key === "h" || e.key === "H") {
+      operateHypsometer();
+    } else if (e.key === "Enter" || e.key === " ") {
+      if (gameStatus === "won") nextLevel();
+      else if (gameStatus === "lost") resetLevel();
+      else confirmMeasurement();
+    }
   });
 
   window.addEventListener("resize", resize);
