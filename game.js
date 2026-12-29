@@ -302,6 +302,7 @@
   let hypsoLevel = 0;
   let boilingTube = null; // { idx, timer, duration, bubbles: [] }
   let selectedSteps = []; // up to 2 selected elevation steps: { col, step }
+  let warpSprites = []; // live bounding circles of moving tangled warp thread knots
 
   // Interactive hit regions rebuilt on layout
   let hitRegions = [];
@@ -1101,6 +1102,7 @@
     }
 
     // Animated tangled warp threads sweeping across the shafts on non-starter levels
+    warpSprites = [];
     if (!currentLevel.guided && currentLevel.tangled !== false) {
       const t = performance.now() / 1000;
       const numThreads = currentLevel.isFinale ? 3 : 2;
@@ -1126,11 +1128,14 @@
         );
         ctx.stroke();
 
-        // Small glowing knot bead moving along the tangled thread
+        // Small glowing knot bead moving along the tangled thread (tracked for collision)
         const bx = px + 8 + ((Math.sin(t * speed * 0.8 + phase) + 1) / 2) * (panelW - 16);
+        const knotR = 5;
+        warpSprites.push({ x: bx, y: ty, r: knotR, idx: i });
+
         ctx.fillStyle = "#f5cf6b";
         ctx.beginPath();
-        ctx.arc(bx, ty, 3, 0, Math.PI * 2);
+        ctx.arc(bx, ty, 3.5, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();
@@ -1532,8 +1537,35 @@
     audio.playClack(1.25);
   }
 
+  function isPathObstructed(colIdx) {
+    if (colIdx === null || warpSprites.length === 0) return false;
+    const n = currentLevel.size;
+    const tubeW = 14;
+    const gap = 8;
+    const panelW = n * tubeW + (n - 1) * gap + 22;
+    const px = Math.max(16, layout.loomX - layout.leverSize - panelW - 34);
+    const tx = px + 11 + colIdx * (tubeW + gap);
+    const tubeCenterX = tx + tubeW / 2;
+    // Circle-vs-column-strip collision detection
+    for (const s of warpSprites) {
+      if (Math.abs(s.x - tubeCenterX) < tubeW * 0.75 + s.r) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   function confirmMeasurement() {
     if (gameStatus !== "playing") return;
+    if (isPathObstructed(selectedTube)) {
+      feedbackMsg = {
+        text: `⚠ Blocked! Tangled warp thread obstructing Shaft ${selectedTube + 1}`,
+        color: "#e05a47",
+        timer: 2.0,
+      };
+      audio.playClack(0.48);
+      return;
+    }
     measuredElevation = computeMeasuredElevation();
     const diff = Math.abs(targetElevation - measuredElevation);
     if (measuredElevation === targetElevation) {
