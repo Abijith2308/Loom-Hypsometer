@@ -107,6 +107,7 @@
     {
       name: "Morning Stripes",
       size: 3,
+      moveBudget: 6,
       warpColors: [COLORS.indigo, COLORS.cream, COLORS.indigo],
       weftColors: [COLORS.terracotta, COLORS.gold, COLORS.terracotta],
       initial: () => makeGrid(3, 0),
@@ -118,6 +119,7 @@
     {
       name: "Cottage Check",
       size: 3,
+      moveBudget: 7,
       warpColors: [COLORS.sage, COLORS.cream, COLORS.sage],
       weftColors: [COLORS.ochre, COLORS.terracotta, COLORS.ochre],
       initial: () => [
@@ -134,6 +136,7 @@
     {
       name: "Sunlit Cross",
       size: 4,
+      moveBudget: 8,
       warpColors: [COLORS.indigo, COLORS.gold, COLORS.gold, COLORS.indigo],
       weftColors: [COLORS.terracotta, COLORS.cream, COLORS.cream, COLORS.terracotta],
       initial: () => makeGrid(4, 0),
@@ -147,6 +150,7 @@
     {
       name: "Loft Diamond",
       size: 4,
+      moveBudget: 8,
       warpColors: [COLORS.plum, COLORS.cream, COLORS.cream, COLORS.plum],
       weftColors: [COLORS.sage, COLORS.gold, COLORS.gold, COLORS.sage],
       initial: () => [
@@ -165,6 +169,7 @@
     {
       name: "Weaver's Chevron",
       size: 5,
+      moveBudget: 10,
       warpColors: [COLORS.indigo, COLORS.sage, COLORS.gold, COLORS.sage, COLORS.indigo],
       weftColors: [COLORS.terracotta, COLORS.cream, COLORS.plum, COLORS.cream, COLORS.terracotta],
       initial: () => makeGrid(5, 0),
@@ -179,6 +184,7 @@
     {
       name: "Grand Medallion",
       size: 5,
+      moveBudget: 11,
       warpColors: [COLORS.plum, COLORS.gold, COLORS.cream, COLORS.gold, COLORS.plum],
       weftColors: [COLORS.indigo, COLORS.terracotta, COLORS.sage, COLORS.terracotta, COLORS.indigo],
       initial: () => [
@@ -297,7 +303,7 @@
     selectedTube = null;
     targetElevation = 100;
     measuredElevation = computeMeasuredElevation();
-    remainingMoves = currentLevel.solution.length + 4; // generous move allowance
+    remainingMoves = currentLevel.moveBudget; // fixed move budget per level
     gameStatus = "playing";
     history = [];
     moves = 0;
