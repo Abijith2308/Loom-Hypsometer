@@ -262,6 +262,7 @@
   // Smoothly animated barometric tube & hypsometer values
   let baroLevels = [];
   let hypsoLevel = 0;
+  let boilingTube = null; // { idx, timer, duration, bubbles: [] }
 
   // Interactive hit regions rebuilt on layout
   let hitRegions = [];
@@ -289,6 +290,7 @@
     animGrid = grid.map((r) => r.slice());
     baroLevels = Array(currentLevel.size).fill(0.5);
     hypsoLevel = 0;
+    boilingTube = null;
     selectedTube = null;
     targetElevation = 100;
     measuredElevation = computeMeasuredElevation();
@@ -919,6 +921,21 @@
     }
   }
 
+  function startBoilTube(idx) {
+    if (gameStatus !== "playing") return;
+    if (idx === null || idx === undefined) {
+      idx = selectedTube !== null ? selectedTube : 0;
+    }
+    selectedTube = idx;
+    boilingTube = {
+      idx,
+      timer: 0,
+      duration: 1.15,
+      bubbles: [],
+    };
+    audio.playClack(1.3);
+  }
+
   // --- Vertical Shaft Barometric Tubes ---
   function drawBarometricTubes() {
     if (layout.isNarrow) return;
@@ -955,6 +972,7 @@
     for (let c = 0; c < n; c++) {
       const tx = px + 11 + c * (tubeW + gap);
       const isSelected = selectedTube === c;
+      const isBoiling = boilingTube && boilingTube.idx === c;
       // Target ratio = how many cells in column match target
       let match = 0;
       for (let r = 0; r < n; r++) {
@@ -962,17 +980,36 @@
       }
       const targetVal = match / n;
       baroLevels[c] += (targetVal - baroLevels[c]) * 0.12;
-      const fillH = Math.max(4, baroLevels[c] * tubeH);
+      const boilJitter = isBoiling ? Math.sin(performance.now() * 0.04) * 5 : 0;
+      const fillH = Math.max(4, Math.min(tubeH - 2, baroLevels[c] * tubeH + boilJitter));
+
+      // Burner amber glow underneath boiling tube
+      if (isBoiling) {
+        const gGlow = ctx.createRadialGradient(
+          tx + tubeW / 2,
+          tubeTop + tubeH + 2,
+          2,
+          tx + tubeW / 2,
+          tubeTop + tubeH + 2,
+          18
+        );
+        gGlow.addColorStop(0, "rgba(255, 165, 60, 0.75)");
+        gGlow.addColorStop(1, "rgba(255, 120, 30, 0)");
+        ctx.fillStyle = gGlow;
+        ctx.beginPath();
+        ctx.arc(tx + tubeW / 2, tubeTop + tubeH + 2, 18, 0, Math.PI * 2);
+        ctx.fill();
+      }
 
       // Selected tube halo
       if (isSelected) {
-        ctx.strokeStyle = "#f5cf6b";
+        ctx.strokeStyle = isBoiling ? "#ff9e42" : "#f5cf6b";
         ctx.lineWidth = 2;
         ctx.strokeRect(tx - 3, tubeTop - 6, tubeW + 6, tubeH + 12);
       }
 
       // Brass caps
-      ctx.fillStyle = isSelected ? "#f5cf6b" : "#b88936";
+      ctx.fillStyle = isBoiling ? "#ff9e42" : isSelected ? "#f5cf6b" : "#b88936";
       ctx.fillRect(tx - 1, tubeTop - 4, tubeW + 2, 5);
       ctx.fillRect(tx - 1, tubeTop + tubeH, tubeW + 2, 5);
 
@@ -981,12 +1018,22 @@
       ctx.fillRect(tx, tubeTop, tubeW, tubeH);
 
       // Liquid column
-      const col = match === n ? "#d4a03a" : currentLevel.warpColors[c];
+      const col = isBoiling ? "#e07a3c" : match === n ? "#d4a03a" : currentLevel.warpColors[c];
       const lg = ctx.createLinearGradient(tx, tubeTop + tubeH - fillH, tx + tubeW, tubeTop + tubeH);
       lg.addColorStop(0, shadeColor(col, 24));
       lg.addColorStop(1, shadeColor(col, -25));
       ctx.fillStyle = lg;
       ctx.fillRect(tx + 2, tubeTop + tubeH - fillH, tubeW - 4, fillH);
+
+      // Animated rising bubbles while boiling
+      if (isBoiling) {
+        for (const b of boilingTube.bubbles) {
+          ctx.fillStyle = `rgba(255, 244, 214, ${b.alpha})`;
+          ctx.beginPath();
+          ctx.arc(tx + tubeW / 2 + b.ox, tubeTop + tubeH - b.y * fillH, b.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
 
       // Glass highlight
       ctx.fillStyle = "rgba(255,255,255,0.22)";
@@ -1000,6 +1047,24 @@
       // Make each tube clickable to select & flip that column
       hitRegions.push({ type: "tube", idx: c, x: tx - 3, y: tubeTop - 6, w: tubeW + 6, h: tubeH + 22 });
     }
+
+    // Small BOIL button below the barometer tubes
+    const bbx = px + 10;
+    const bby = py + panelH - 19;
+    const bbw = panelW - 20;
+    const bbh = 16;
+    const bHover = hoverTarget && hoverTarget.type === "btn" && hoverTarget.id === "boil";
+    roundRect(bbx, bby, bbw, bbh, 4);
+    ctx.fillStyle = boilingTube ? "#b84a39" : bHover ? "#91653e" : "#5b3b24";
+    ctx.fill();
+    ctx.strokeStyle = boilingTube ? "#ff9e42" : COLORS.gold;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.textAlign = "center";
+    ctx.fillStyle = COLORS.cream;
+    ctx.font = "bold 8px Georgia, serif";
+    ctx.fillText(boilingTube ? "BOILING..." : "BOIL TUBE (B)", bbx + bbw / 2, bby + bbh / 2 + 1);
+    hitRegions.push({ type: "btn", id: "boil", x: bbx, y: bby, w: bbw, h: bbh });
   }
 
   // --- Shuttle-Weft Hypsometer (Two Connected Nodes) ---
@@ -1392,6 +1457,7 @@
       else if (hit.id === "reset") resetLevel();
       else if (hit.id === "next") nextLevel();
       else if (hit.id === "confirm") confirmMeasurement();
+      else if (hit.id === "boil") startBoilTube(selectedTube);
       else if (hit.id === "mute") {
         audio.muted = !audio.muted;
         if (!audio.muted) audio.playClack(1.1);
@@ -1419,6 +1485,8 @@
       performMove("col", idx);
     } else if (e.key === "h" || e.key === "H") {
       operateHypsometer();
+    } else if (e.key === "b" || e.key === "B") {
+      if (!boilingTube) startBoilTube(selectedTube);
     } else if (e.key === "Tab") {
       e.preventDefault();
       selectedNode = 1 - selectedNode;
@@ -1450,6 +1518,31 @@
     if (shuttleFlash) {
       shuttleFlash.t = Math.max(0, shuttleFlash.t - dt * 4.5);
       if (shuttleFlash.t <= 0) shuttleFlash = null;
+    }
+
+    // Update boiling barometric tube animation
+    if (boilingTube) {
+      boilingTube.timer += dt;
+      if (Math.random() < 0.65) {
+        boilingTube.bubbles.push({
+          ox: (Math.random() - 0.5) * 6,
+          y: 0.05,
+          spd: 0.9 + Math.random() * 0.9,
+          r: 1.3 + Math.random() * 1.8,
+          alpha: 0.85,
+        });
+      }
+      for (let i = boilingTube.bubbles.length - 1; i >= 0; i--) {
+        const b = boilingTube.bubbles[i];
+        b.y += b.spd * dt;
+        b.alpha -= dt * 0.85;
+        if (b.y > 1 || b.alpha <= 0) boilingTube.bubbles.splice(i, 1);
+      }
+      if (boilingTube.timer >= boilingTube.duration) {
+        const finishedIdx = boilingTube.idx;
+        boilingTube = null;
+        performMove("col", finishedIdx);
+      }
     }
 
     hitRegions = [];
