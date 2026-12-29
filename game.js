@@ -303,6 +303,7 @@
   let boilingTube = null; // { idx, timer, duration, bubbles: [] }
   let selectedSteps = []; // up to 2 selected elevation steps: { col, step }
   let warpSprites = []; // live bounding circles of moving tangled warp thread knots
+  let threadTimeOffset = 0; // reset anchor so tangled threads return to initial position on restart
 
   // Interactive hit regions rebuilt on layout
   let hitRegions = [];
@@ -333,6 +334,10 @@
     boilingTube = null;
     selectedSteps = [];
     selectedTube = null;
+    warpSprites = [];
+    threadTimeOffset = performance.now() / 1000;
+    feedbackMsg = null;
+    refundPopup = null;
     targetElevation = 100;
     measuredElevation = computeMeasuredElevation();
     remainingMoves = currentLevel.moveBudget; // fixed move budget per level
@@ -704,7 +709,7 @@
     const btnGap = 8;
     const buttons = [
       { id: "mute", label: audio.muted ? "Sound: Off" : "Sound: On", w: 86 },
-      { id: "reset", label: "Reset", w: 66 },
+      { id: "reset", label: "Restart (R)", w: 84 },
       { id: "undo", label: "Undo", w: 64 },
     ];
 
@@ -1104,7 +1109,7 @@
     // Animated tangled warp threads sweeping across the shafts on non-starter levels
     warpSprites = [];
     if (!currentLevel.guided && currentLevel.tangled !== false) {
-      const t = performance.now() / 1000;
+      const t = performance.now() / 1000 - threadTimeOffset;
       const numThreads = currentLevel.isFinale ? 3 : 2;
       ctx.save();
       for (let i = 0; i < numThreads; i++) {
