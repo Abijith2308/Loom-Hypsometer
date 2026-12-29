@@ -1629,24 +1629,24 @@
       if (refundPopup.timer <= 0) refundPopup = null;
     }
 
-    // Guided starter hint banner on Level 1
-    if (currentLevel.guided && gameStatus === "playing" && !feedbackMsg) {
-      const hw = Math.min(480, width - 36);
-      const hh = 30;
+    // Short on-screen instructions banner
+    if (gameStatus === "playing" && !feedbackMsg) {
+      const hw = Math.min(680, width - 28);
+      const hh = 28;
       const hx = (width - hw) / 2;
-      const hy = height - hh - 34;
-      roundRect(hx, hy, hw, hh, 15);
+      const hy = height - hh - 32;
+      roundRect(hx, hy, hw, hh, 14);
       ctx.fillStyle = "rgba(32, 20, 12, 0.86)";
       ctx.fill();
-      ctx.strokeStyle = COLORS.gold;
+      ctx.strokeStyle = currentLevel.guided ? COLORS.gold : "rgba(212, 160, 58, 0.5)";
       ctx.lineWidth = 1.4;
       ctx.stroke();
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillStyle = COLORS.cream;
-      ctx.font = "bold 11px Georgia, serif";
+      ctx.font = `bold ${width < 600 ? 9 : 11}px Georgia, serif`;
       ctx.fillText(
-        "Guide: Click shaft 1 (or press B to boil), then press Enter / CONFIRM",
+        "1. Select tube (Click / ← →)  ·  2. Boil (B)  ·  3. Measure (Click steps / Tab)  ·  4. Confirm (Enter) for +1 Move Refund",
         width / 2,
         hy + hh / 2 + 1
       );
