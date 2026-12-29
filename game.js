@@ -243,6 +243,7 @@
 
   // --- Game State ---
   let levelIndex = 0; // current level index
+  let unlockedLevel = 0; // highest unlocked level index (0 = Level 1)
   let currentLevel = null; // current level config object
   let selectedTube = null; // currently selected barometric shaft tube index (0..n-1)
   let selectedNode = 0; // active hypsometer node: 0 = Node A (Weft), 1 = Node B (Warp)
@@ -1389,6 +1390,8 @@
         ? "Out of Moves"
         : allComplete
         ? "Master Weaver!"
+        : levelIndex === 0
+        ? "Level 1 Complete!"
         : "Tapestry Complete!",
       width / 2,
       my + 44
@@ -1401,7 +1404,9 @@
       gameStatus === "lost"
         ? `Elevation reached ${measuredElevation}% / ${targetElevation}%`
         : allComplete
-        ? "All 6 loft tapestries are woven."
+        ? "All loft tapestries are woven."
+        : levelIndex === 0
+        ? "Level 2 Unlocked! (+1 Move Refunded)"
         : `Solved in ${moves} moves (Par: ${par})`,
       width / 2,
       my + 78
@@ -1472,6 +1477,9 @@
       won = true;
       gameStatus = "won";
       winTimer = 0;
+      if (levelIndex + 1 > unlockedLevel && levelIndex + 1 < LEVELS.length) {
+        unlockedLevel = levelIndex + 1;
+      }
       feedbackMsg = {
         text: `✓ Match Confirmed! ${measuredElevation}% = Goal ${targetElevation}% (+1 Move)`,
         color: "#6fae6a",
