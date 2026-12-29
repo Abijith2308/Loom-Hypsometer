@@ -245,6 +245,7 @@
 
   let hoverTarget = null; // { type: 'row'|'col'|'btn', idx/id }
   let shuttleFlash = null; // { type, idx, t }
+  let feedbackMsg = null; // { text, color, timer }
 
   // Floating dust motes in the sunlit loft
   const dustMotes = Array.from({ length: 32 }, () => ({
@@ -1446,15 +1447,26 @@
   function confirmMeasurement() {
     if (gameStatus !== "playing") return;
     measuredElevation = computeMeasuredElevation();
+    const diff = Math.abs(targetElevation - measuredElevation);
     if (gridsEqual(grid, target) || measuredElevation >= targetElevation) {
       won = true;
       gameStatus = "won";
       winTimer = 0;
+      feedbackMsg = {
+        text: `✓ Match Confirmed! ${measuredElevation}% = Goal ${targetElevation}%`,
+        color: "#6fae6a",
+        timer: 2.2,
+      };
       audio.playWin();
       spawnSparks();
       if (levelIndex === LEVELS.length - 1) allComplete = true;
     } else {
       remainingMoves = Math.max(0, remainingMoves - 1);
+      feedbackMsg = {
+        text: `Not aligned yet · Δ ${diff}% from Goal (${targetElevation}%)`,
+        color: "#d96b52",
+        timer: 2.0,
+      };
       audio.playClack(0.6);
       if (remainingMoves === 0) {
         gameStatus = "lost";
@@ -1576,6 +1588,12 @@
       }
     }
 
+    // Update confirmation feedback toast
+    if (feedbackMsg) {
+      feedbackMsg.timer -= dt;
+      if (feedbackMsg.timer <= 0) feedbackMsg = null;
+    }
+
     hitRegions = [];
     drawBackground(now / 1000);
     drawBarometricTubes();
@@ -1584,6 +1602,29 @@
     drawHypsometer();
     drawHUD();
     drawWinOverlay(dt);
+
+    // Draw transient confirmation feedback pill
+    if (feedbackMsg && gameStatus === "playing") {
+      const alpha = Math.min(1, feedbackMsg.timer * 1.6);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      const fw = Math.min(340, width - 36);
+      const fh = 34;
+      const fx = (width - fw) / 2;
+      const fy = height - fh - 38;
+      roundRect(fx, fy, fw, fh, 17);
+      ctx.fillStyle = "rgba(30, 19, 12, 0.92)";
+      ctx.fill();
+      ctx.strokeStyle = feedbackMsg.color;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "#f4ead5";
+      ctx.font = "bold 12px Georgia, serif";
+      ctx.fillText(feedbackMsg.text, width / 2, fy + fh / 2 + 1);
+      ctx.restore();
+    }
 
     requestAnimationFrame(frame);
   }
