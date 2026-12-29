@@ -450,10 +450,93 @@
       ctx.stroke();
     }
 
+    // Skylight window glow on upper-left wall
+    const skyX = width * 0.14;
+    const skyY = layout.topBarH + 8;
+    ctx.save();
+    ctx.fillStyle = "rgba(255, 232, 178, 0.16)";
+    ctx.beginPath();
+    ctx.moveTo(skyX, skyY);
+    ctx.lineTo(skyX + 120, skyY);
+    ctx.lineTo(skyX + 145, skyY + 95);
+    ctx.lineTo(skyX - 18, skyY + 95);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "rgba(58, 37, 24, 0.55)";
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(skyX + 60, skyY);
+    ctx.lineTo(skyX + 64, skyY + 95);
+    ctx.moveTo(skyX - 8, skyY + 48);
+    ctx.lineTo(skyX + 132, skyY + 48);
+    ctx.stroke();
+    ctx.restore();
+
+    // Distant wooden background looms (low-contrast silhouette for depth)
+    ctx.save();
+    ctx.globalAlpha = 0.24;
+    ctx.fillStyle = "#1d120b";
+    ctx.strokeStyle = "#1d120b";
+    const bgLoomPositions = [width * 0.12, width * 0.88];
+    for (const bx of bgLoomPositions) {
+      const lw = 110;
+      const lh = height * 0.52;
+      const ly = height - 28 - lh;
+      // Side uprights & crossbeams
+      ctx.fillRect(bx - lw / 2, ly, 10, lh);
+      ctx.fillRect(bx + lw / 2 - 10, ly, 10, lh);
+      ctx.fillRect(bx - lw / 2 - 6, ly + 12, lw + 12, 9);
+      ctx.fillRect(bx - lw / 2 - 6, ly + lh * 0.55, lw + 12, 8);
+      // Muted vertical warp threads on distant loom
+      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = "rgba(218, 190, 145, 0.35)";
+      for (let i = 1; i <= 7; i++) {
+        const wx = bx - lw / 2 + 10 + ((lw - 20) * i) / 8;
+        ctx.beginPath();
+        ctx.moveTo(wx, ly + 20);
+        ctx.lineTo(wx, ly + lh * 0.55);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+
+    // Hanging woven fabric banners swaying gently from overhead rafters
+    const banners = [
+      { x: width * 0.04, w: 46, h: 150, col: "#5a322c", stripe: "#c49a52" },
+      { x: width * 0.095, w: 36, h: 120, col: "#324758", stripe: "#c9b58e" },
+      { x: width * 0.90, w: 40, h: 135, col: "#445440", stripe: "#d4a03a" },
+      { x: width * 0.95, w: 44, h: 165, col: "#52354a", stripe: "#c99a56" },
+    ];
+    for (let i = 0; i < banners.length; i++) {
+      const b = banners[i];
+      const sway = Math.sin(time * 0.65 + i * 1.4) * 5;
+      const topY = layout.topBarH;
+      ctx.save();
+      ctx.globalAlpha = 0.42;
+      ctx.fillStyle = b.col;
+      ctx.beginPath();
+      ctx.moveTo(b.x, topY);
+      ctx.lineTo(b.x + b.w, topY);
+      ctx.lineTo(b.x + b.w + sway, topY + b.h);
+      ctx.lineTo(b.x + b.w / 2 + sway, topY + b.h - 14);
+      ctx.lineTo(b.x + sway, topY + b.h);
+      ctx.closePath();
+      ctx.fill();
+      // Decorative woven horizontal stripe
+      ctx.strokeStyle = b.stripe;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(b.x + sway * 0.6, topY + b.h * 0.68);
+      ctx.lineTo(b.x + b.w + sway * 0.6, topY + b.h * 0.68);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     // Diagonal sunbeam from upper-left skylight
     const beam = ctx.createLinearGradient(width * 0.08, 0, width * 0.68, height * 0.85);
-    beam.addColorStop(0, "rgba(255, 224, 155, 0.20)");
-    beam.addColorStop(0.55, "rgba(255, 210, 130, 0.08)");
+    beam.addColorStop(0, "rgba(255, 224, 155, 0.22)");
+    beam.addColorStop(0.55, "rgba(255, 210, 130, 0.09)");
     beam.addColorStop(1, "rgba(255, 200, 110, 0)");
     ctx.fillStyle = beam;
     ctx.beginPath();
@@ -463,6 +546,20 @@
     ctx.lineTo(width * 0.18, height);
     ctx.closePath();
     ctx.fill();
+
+    // Warm soft lantern glow at the center-top behind the active loom for clear focus
+    const halo = ctx.createRadialGradient(
+      width * 0.45,
+      height * 0.48,
+      20,
+      width * 0.45,
+      height * 0.48,
+      Math.max(width, height) * 0.48
+    );
+    halo.addColorStop(0, "rgba(255, 212, 132, 0.12)");
+    halo.addColorStop(1, "rgba(255, 200, 110, 0)");
+    ctx.fillStyle = halo;
+    ctx.fillRect(0, 0, width, height);
 
     // Attic rafter beams at corners
     ctx.fillStyle = "#2d1c12";
